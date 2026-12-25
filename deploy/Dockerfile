@@ -24,7 +24,7 @@ ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/gowthamgts/cronpad/internal/version.Version=${VERSION} -X github.com/gowthamgts/cronpad/internal/version.Commit=${COMMIT} -X github.com/gowthamgts/cronpad/internal/version.BuildDate=${BUILD_DATE}" -o /out/cronpad ./cmd/cronpad
 RUN mkdir /out/data && chmod 0777 /out/data
 
-FROM litestream/litestream:0.3.13 AS litestream
+FROM litestream/litestream:0.5.21 AS litestream
 
 # DECISION: single runtime image on Alpine (shell + curl for command sinks); replaces distroless/debian variants.
 FROM alpine:3.22 AS runtime
