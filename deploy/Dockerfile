@@ -27,7 +27,7 @@ RUN mkdir /out/data && chmod 0777 /out/data
 FROM litestream/litestream:0.3.13 AS litestream
 
 # DECISION: single runtime image on Alpine (shell + curl for command sinks); replaces distroless/debian variants.
-FROM alpine:3.22 AS runtime
+FROM alpine:3.25 AS runtime
 RUN apk add --no-cache ca-certificates curl && adduser -D -H -u 65532 cronpad
 COPY --from=build /out/cronpad /usr/local/bin/cronpad
 COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream
