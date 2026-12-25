@@ -101,3 +101,36 @@ func TestConfiguredShell(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+func TestDangerousEnvAndNullBytesRejected(t *testing.T) {
+	unrestricted := command.New(config.ConfigSinksCommand{Enabled: true})
+	allowlisted := command.New(config.ConfigSinksCommand{Enabled: true, AllowedCommands: []string{"/bin/echo"}})
+
+	for _, name := range []string{"LD_PRELOAD", "ld_library_path", "DYLD_INSERT_LIBRARIES", "dyld_fallback_library_path"} {
+		raw, _ := json.Marshal(command.Config{Command: "/bin/echo", Env: map[string]string{name: "/tmp/x.so"}})
+		if unrestricted.Validate(raw, sink.SelfHosted) == nil {
+			t.Fatalf("unrestricted allowed %s", name)
+		}
+		if allowlisted.Validate(raw, sink.SelfHosted) == nil {
+			t.Fatalf("allowlisted allowed %s", name)
+		}
+	}
+	for _, name := range []string{"PATH", "BASH_ENV", "PYTHONSTARTUP", "node_options", "PERL5OPT"} {
+		raw, _ := json.Marshal(command.Config{Command: "/bin/echo", Env: map[string]string{name: "/tmp/evil"}})
+		if allowlisted.Validate(raw, sink.SelfHosted) == nil {
+			t.Fatalf("allowlisted allowed %s", name)
+		}
+		if unrestricted.Validate(raw, sink.SelfHosted) != nil {
+			t.Fatalf("unrestricted unexpectedly rejected %s", name)
+		}
+	}
+	for _, tc := range []command.Config{
+		{Command: "/bin/echo", Workdir: "/tmp\x00bad"},
+		{Command: "/bin/echo", Args: []string{"ok", "bad\x00arg"}},
+	} {
+		raw, _ := json.Marshal(tc)
+		if unrestricted.Validate(raw, sink.SelfHosted) == nil {
+			t.Fatalf("accepted null byte in %+v", tc)
+		}
+	}
+}

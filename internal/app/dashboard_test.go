@@ -148,3 +148,21 @@ func TestDashboardOverride(t *testing.T) {
 		t.Fatalf("/ -> %d %s", w.Code, w.Body)
 	}
 }
+
+func TestStrictTransportSecurityFollowsPublicURL(t *testing.T) {
+	for _, tc := range []struct {
+		url  string
+		want string
+	}{
+		{"http://localhost:8080", ""},
+		{"https://cron.example.com", "max-age=31536000"},
+	} {
+		t.Run(tc.url, func(t *testing.T) {
+			f := newFixtureWith(t, func(c *config.Config) { c.Server.PublicURL = tc.url })
+			w := get(t, f.a.Handler, "/healthz")
+			if got := w.Header().Get("Strict-Transport-Security"); got != tc.want {
+				t.Fatalf("HSTS = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

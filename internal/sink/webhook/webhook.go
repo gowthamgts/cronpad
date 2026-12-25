@@ -351,7 +351,7 @@ func (w *Webhook) Execute(ctx context.Context, r sink.ExecRequest) (result sink.
 		if e := w.Policy.CheckURL(req.URL.String()); e != nil {
 			return e
 		}
-		if req.URL.Host != via[0].URL.Host {
+		if !strings.EqualFold(req.URL.Scheme, via[0].URL.Scheme) || !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
 			req.Header.Del("Authorization")
 			req.Header.Del("Cookie")
 			for name := range c.Headers {

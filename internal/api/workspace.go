@@ -146,19 +146,21 @@ func (j *Jobs) keys(w http.ResponseWriter, r *http.Request) {
 		rows = rows[:n]
 	}
 	data := []any{}
-	for _, k := range rows {
+	if len(rows) > 0 {
 		principal, err := j.Auth.Principal(r.Context())
 		if err != nil {
 			writeError(w, 403, "forbidden", "operation not allowed", nil)
 			return
 		}
-		if j.Auth.Authz.Authorize(r.Context(), principal, ext.KeysManage, ext.Resource{WorkspaceID: who(r).WorkspaceID, OwnerID: k.CreatedBy.String}) != nil {
-			continue
-		}
+		for _, k := range rows {
+			if j.Auth.Authz.Authorize(r.Context(), principal, ext.KeysManage, ext.Resource{WorkspaceID: who(r).WorkspaceID, OwnerID: k.CreatedBy.String}) != nil {
+				continue
+			}
 
-		var scopes []string
-		_ = json.Unmarshal([]byte(k.Scopes), &scopes)
-		data = append(data, map[string]any{"id": k.ID, "name": k.Name, "prefix": k.Prefix, "scopes": scopes, "created_at": time.UnixMilli(k.CreatedAt).UTC(), "last_used_at": ptrTime(k.LastUsedAt), "revoked_at": ptrTime(k.RevokedAt)})
+			var scopes []string
+			_ = json.Unmarshal([]byte(k.Scopes), &scopes)
+			data = append(data, map[string]any{"id": k.ID, "name": k.Name, "prefix": k.Prefix, "scopes": scopes, "created_at": time.UnixMilli(k.CreatedAt).UTC(), "last_used_at": ptrTime(k.LastUsedAt), "revoked_at": ptrTime(k.RevokedAt)})
+		}
 	}
 	writeJSON(w, 200, map[string]any{"data": data, "next_cursor": cursor})
 }

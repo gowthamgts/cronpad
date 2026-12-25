@@ -487,8 +487,6 @@ func (j *Jobs) create(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 409, "idempotency_conflict", "idempotency key was used with a different request", nil)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(int(record.Status))
 		body := record.Response
 		if j.Vault != nil {
 			var err error
@@ -498,6 +496,8 @@ func (j *Jobs) create(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(int(record.Status))
 		_, _ = io.WriteString(w, body)
 	}
 	if key != "" {

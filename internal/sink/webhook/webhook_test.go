@@ -217,3 +217,64 @@ func TestSuccessCodesMixClassesAndCodes(t *testing.T) {
 		}
 	}
 }
+
+func TestRedirectHeaderStrippingOnOriginChange(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		startURL string
+		location string
+		wantKept bool
+	}{
+		{"same origin", "https://example.org/start", "https://example.org/next", true},
+		{"same origin uppercase", "https://example.org/start", "HTTPS://EXAMPLE.ORG/next", true},
+		{"cross host", "https://example.org/start", "https://other.example/next", false},
+		{"scheme downgrade", "https://example.org/start", "http://example.org/next", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var sawAuth, sawCookie, sawCustom string
+			hop := 0
+			hook := New(netguard.Policy{AllowPrivateNetworks: true}, clockwork.NewRealClock(), "test", 1024, time.Second)
+			hook.transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				hop++
+				if hop == 1 {
+					return &http.Response{
+						StatusCode: http.StatusFound,
+						Header:     http.Header{"Location": []string{tc.location}},
+						Body:       io.NopCloser(strings.NewReader("")),
+						Request:    r,
+					}, nil
+				}
+				sawAuth = r.Header.Get("Authorization")
+				sawCookie = r.Header.Get("Cookie")
+				sawCustom = r.Header.Get("X-Custom-Secret")
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{},
+					Body:       io.NopCloser(strings.NewReader("ok")),
+					Request:    r,
+				}, nil
+			})
+			cfg, _ := json.Marshal(Config{
+				URL:             tc.startURL,
+				Headers:         map[string]string{"Authorization": "Bearer secret", "Cookie": "sid=1", "X-Custom-Secret": "s"},
+				FollowRedirects: true,
+			})
+			res := hook.Execute(context.Background(), sink.ExecRequest{
+				Job: sink.JobSnapshot{
+					SigningSecrets: []sink.SigningSecret{{Value: "whsec_dGVzdGluZy1rZXktMjQtYnl0ZXMtbG9uZw=="}},
+					Config:         cfg,
+				},
+			})
+			if res.Outcome != sink.Success || hop != 2 {
+				t.Fatalf("unexpected result: hop=%d res=%+v", hop, res)
+			}
+			if tc.wantKept {
+				if sawAuth != "Bearer secret" || sawCookie != "sid=1" || sawCustom != "s" {
+					t.Fatalf("headers unexpectedly stripped: auth=%q cookie=%q custom=%q", sawAuth, sawCookie, sawCustom)
+				}
+			} else if sawAuth != "" || sawCookie != "" || sawCustom != "" {
+				t.Fatalf("headers leaked across origin change: auth=%q cookie=%q custom=%q", sawAuth, sawCookie, sawCustom)
+			}
+		})
+	}
+}

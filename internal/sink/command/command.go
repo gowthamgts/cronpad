@@ -35,6 +35,28 @@ func New(c config.ConfigSinksCommand) *Command { return &Command{Config: c} }
 // Kind returns the sink discriminator.
 func (*Command) Kind() string { return "command" }
 
+// allowlistBlockedEnv rejects variables that can hijack allowlisted executables or scripts.
+var allowlistBlockedEnv = map[string]bool{
+	"PATH":          true,
+	"BASH_ENV":      true,
+	"ENV":           true,
+	"IFS":           true,
+	"SHELLOPTS":     true,
+	"BASHOPTS":      true,
+	"PS4":           true,
+	"ZDOTDIR":       true,
+	"FPATH":         true,
+	"CDPATH":        true,
+	"GLOBIGNORE":    true,
+	"GCONV_PATH":    true,
+	"NODE_OPTIONS":  true,
+	"PYTHONSTARTUP": true,
+	"PYTHONPATH":    true,
+	"RUBYOPT":       true,
+	"PERL5OPT":      true,
+	"PERL5LIB":      true,
+}
+
 // Validate rejects disabled commands, unsafe environment names and allowlist escapes.
 func (c *Command) Validate(raw json.RawMessage, mode sink.Mode) error {
 	if mode == sink.Hosted || !c.Config.Enabled {
@@ -47,6 +69,9 @@ func (c *Command) Validate(raw json.RawMessage, mode sink.Mode) error {
 	if strings.TrimSpace(in.Command) == "" || strings.ContainsRune(in.Command, 0) {
 		return fmt.Errorf("command is required")
 	}
+	if strings.ContainsRune(in.Workdir, 0) {
+		return fmt.Errorf("invalid workdir")
+	}
 	if len(c.Config.AllowedCommands) > 0 && (in.Shell || !slices.Contains(c.Config.AllowedCommands, in.Command)) {
 		return fmt.Errorf("command is not in allowed_commands; shell is forbidden with an allowlist")
 	}
@@ -58,11 +83,21 @@ func (c *Command) Validate(raw json.RawMessage, mode sink.Mode) error {
 		if name == "" || strings.ContainsAny(name, "=\x00") || strings.HasPrefix(name, "CRONPAD_") {
 			return fmt.Errorf("invalid environment name")
 		}
+		upper := strings.ToUpper(name)
+		if strings.HasPrefix(upper, "LD_") || strings.HasPrefix(upper, "DYLD_") {
+			return fmt.Errorf("invalid environment name")
+		}
+		if len(c.Config.AllowedCommands) > 0 && allowlistBlockedEnv[upper] {
+			return fmt.Errorf("environment variable %s is forbidden with an allowlist", name)
+		}
 		if _, err := sink.References(value); err != nil {
 			return err
 		}
 	}
 	for _, a := range in.Args {
+		if strings.ContainsRune(a, 0) {
+			return fmt.Errorf("invalid command argument")
+		}
 		if _, err := sink.References(a); err != nil {
 			return err
 		}

@@ -117,6 +117,7 @@ func (s *Service) provider(name string) (registeredProvider, bool) {
 	return registeredProvider{}, false
 }
 func (s *Service) sso(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	id, ok := s.Registry.discover(r.Context(), r.URL.Query().Get("email"))
 	if !ok {
 		Error(w, 404, "not_found", "provider not found")

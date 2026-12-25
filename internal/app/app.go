@@ -160,6 +160,7 @@ func New(ctx context.Context, c config.Config, edition string, extensions []ext.
 		clientIP = middleware.ClientIPFromXFF(c.Server.TrustedProxies...)
 	}
 	r.Use(clientIP, middleware.RequestID, requestLogging(log, clk), middleware.Recoverer)
+	isHTTPS := strings.HasPrefix(publicURL, "https://")
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("X-Request-ID", middleware.GetReqID(r.Context()))
@@ -167,6 +168,9 @@ func New(ctx context.Context, c config.Config, edition string, extensions []ext.
 			w.Header().Set("X-Frame-Options", "DENY")
 			w.Header().Set("Referrer-Policy", "same-origin")
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'")
+			if isHTTPS {
+				w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+			}
 			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 			next.ServeHTTP(w, r)
 		})
@@ -442,7 +446,8 @@ func (a *App) Run(ctx context.Context, metrics http.Handler) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	group, ctx := errgroup.WithContext(ctx)
-	server := &http.Server{Handler: a.Handler, ReadTimeout: a.Config.Server.ReadTimeout.Duration(), WriteTimeout: a.Config.Server.WriteTimeout.Duration(), BaseContext: func(net.Listener) context.Context { return ctx }}
+	readTimeout := a.Config.Server.ReadTimeout.Duration()
+	server := &http.Server{Handler: a.Handler, ReadHeaderTimeout: min(10*time.Second, readTimeout), ReadTimeout: readTimeout, WriteTimeout: a.Config.Server.WriteTimeout.Duration(), IdleTimeout: 120 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	var metricServer *http.Server
 	var metricListener net.Listener
 	if metrics != nil {
@@ -453,7 +458,7 @@ func (a *App) Run(ctx context.Context, metrics http.Handler) error {
 		}
 		mux := http.NewServeMux()
 		mux.Handle("/metrics", metrics)
-		metricServer = &http.Server{Handler: mux, ReadHeaderTimeout: a.Config.Server.ReadTimeout.Duration()}
+		metricServer = &http.Server{Handler: mux, ReadHeaderTimeout: min(10*time.Second, readTimeout), ReadTimeout: readTimeout, WriteTimeout: a.Config.Server.WriteTimeout.Duration(), IdleTimeout: 60 * time.Second}
 	}
 	// Keep the result writer alive until HTTP mutations and the notifier have stopped producing writes.
 	pipelineCtx, stopPipeline := context.WithCancel(context.WithoutCancel(ctx))

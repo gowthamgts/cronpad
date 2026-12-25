@@ -145,6 +145,7 @@ func (s *Service) sign(value string) string {
 	return base64.RawURLEncoding.EncodeToString(h.Sum(nil))
 }
 func (s *Service) begin(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	name := chi.URLParam(r, "provider")
 	entry, ok := s.provider(name)
 	if !ok {
@@ -177,6 +178,7 @@ func (s *Service) begin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, loginURL, http.StatusFound)
 }
 func (s *Service) callback(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	c, e := r.Cookie("cp_oauth")
 	http.SetCookie(w, &http.Cookie{Name: "cp_oauth", Path: "/auth/", MaxAge: -1, HttpOnly: true, Secure: s.Secure, SameSite: http.SameSiteLaxMode})
 	if e != nil {

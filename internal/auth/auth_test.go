@@ -410,3 +410,76 @@ func TestTouchCacheBounded(t *testing.T) {
 		t.Fatalf("cache grew to %d", len(c.last))
 	}
 }
+
+func TestLogoutClearsCSRFCookieAndAuthSetsNoStore(t *testing.T) {
+	ctx := context.Background()
+	s := testService(t)
+	s.Config.DevLogin = true
+	s.Providers["fake"] = &fakeProvider{}
+	u, e := s.Account(ctx, "dev", Profile{Subject: "u", Email: "u@example.com", Name: "U", Verified: true})
+	if e != nil {
+		t.Fatal(e)
+	}
+	r := chi.NewRouter()
+	s.Mount(r)
+	r.With(s.Middleware).Get("/api/v1/me", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
+	r.Post("/test-login", func(w http.ResponseWriter, req *http.Request) {
+		if err := s.Login(req.Context(), w, req, u.ID); err != nil {
+			t.Fatal(err)
+		}
+		w.WriteHeader(204)
+	})
+	h := s.Sessions.LoadAndSave(r)
+
+	// OAuth login redirect must not be cached.
+	begin := httptest.NewRecorder()
+	h.ServeHTTP(begin, httptest.NewRequestWithContext(t.Context(), "GET", "/auth/fake/login", nil))
+	if cc := begin.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Fatalf("begin Cache-Control = %q, want no-store", cc)
+	}
+
+	// Sign in to obtain session and CSRF cookies.
+	login := httptest.NewRecorder()
+	h.ServeHTTP(login, httptest.NewRequestWithContext(t.Context(), "POST", "/test-login", nil))
+	var sessionCookie, csrfCookie *http.Cookie
+	for _, c := range login.Result().Cookies() {
+		switch c.Name {
+		case "cp_session":
+			sessionCookie = c
+		case "cp_csrf":
+			csrfCookie = c
+		}
+	}
+	if sessionCookie == nil || csrfCookie == nil {
+		t.Fatalf("missing cookies: %v", login.Result().Cookies())
+	}
+
+	// Authenticated request must set Cache-Control: no-store.
+	meReq := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/me", nil)
+	meReq.AddCookie(sessionCookie)
+	me := httptest.NewRecorder()
+	h.ServeHTTP(me, meReq)
+	if me.Code != 200 || me.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("me = %d Cache-Control=%q", me.Code, me.Header().Get("Cache-Control"))
+	}
+
+	// Logout must clear cp_csrf and send Cache-Control: no-store.
+	outReq := httptest.NewRequestWithContext(t.Context(), "POST", "/auth/logout", nil)
+	outReq.AddCookie(sessionCookie)
+	outReq.AddCookie(csrfCookie)
+	outReq.Header.Set("X-CSRF-Token", csrfCookie.Value)
+	out := httptest.NewRecorder()
+	h.ServeHTTP(out, outReq)
+	if out.Code != 204 || out.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("logout = %d Cache-Control=%q", out.Code, out.Header().Get("Cache-Control"))
+	}
+	clearedCSRF := false
+	for _, c := range out.Result().Cookies() {
+		if c.Name == "cp_csrf" && c.MaxAge == -1 {
+			clearedCSRF = true
+		}
+	}
+	if !clearedCSRF {
+		t.Fatalf("logout did not clear cp_csrf: %v", out.Result().Cookies())
+	}
+}

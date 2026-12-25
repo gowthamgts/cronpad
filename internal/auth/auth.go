@@ -183,6 +183,7 @@ func (s *Service) APIKeyMiddleware(next http.Handler) http.Handler {
 }
 func (s *Service) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		i := Identity{}
 		if h := r.Header.Get("Authorization"); h != "" {
 			if !strings.HasPrefix(h, "Bearer ") {
@@ -445,10 +446,12 @@ func (s *Service) Mount(r chi.Router) {
 	public.Get("/auth/{provider}/login", s.begin)
 	public.Get("/auth/{provider}/callback", s.callback)
 	r.With(s.Middleware).Post("/auth/logout", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
 		if e := s.Sessions.Destroy(r.Context()); e != nil {
 			Error(w, 500, "internal", "cannot destroy session")
 			return
 		}
+		http.SetCookie(w, &http.Cookie{Name: "cp_csrf", Path: "/", Secure: s.Secure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 		s.clearSignedInHint(w, nil)
 		w.WriteHeader(204)
 	})
