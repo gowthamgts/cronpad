@@ -87,6 +87,17 @@ lint-go:
 
 lint: lint-go lint-sql lint-web
 
+vuln: vuln-go vuln-web
+
+vuln-go:
+    go tool -modfile=tools/vuln/go.mod govulncheck ./...
+    go tool -modfile=tools/vuln/go.mod govulncheck -C tools/lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+    go tool -modfile=tools/vuln/go.mod govulncheck -C tools/sbom github.com/anchore/syft/cmd/syft
+    go tool -modfile=tools/vuln/go.mod govulncheck -C tools/release github.com/goreleaser/goreleaser/v2
+
+vuln-web:
+    pnpm audit
+
 lint-sql:
     go tool sqlc vet
 
@@ -138,8 +149,9 @@ release:
 fuzz:
     #!/usr/bin/env sh
     set -eu
+    fuzztime="${FUZZTIME:-60s}"
     for parser in Cron Quartz RRule Natural Once; do
-        go test -run='^$' -fuzz="^Fuzz${parser}$" -fuzztime=60s -fuzzminimizetime=100ms -parallel=2 ./internal/schedule
+        go test -run='^$' -fuzz="^Fuzz${parser}$" -fuzztime="$fuzztime" -fuzzminimizetime=100ms -parallel=2 ./internal/schedule
     done
 
 # Keep private downstream modules out of the public dependency graph.

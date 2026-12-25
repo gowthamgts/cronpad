@@ -11,7 +11,15 @@ import (
 )
 
 func TestDeploymentYAML(t *testing.T) {
-	files := []string{"../docker-compose.yml", "docker-compose.yml", "docker-compose.seaweedfs.yml", "litestream.yml", "otel-collector.yml", "prometheus.yml", "prometheus/alerts.yml", "../.goreleaser.yaml", "../.github/workflows/ci.yml", "../.github/workflows/release.yml"}
+	files := []string{"../docker-compose.yml", "docker-compose.yml", "docker-compose.seaweedfs.yml", "litestream.yml", "otel-collector.yml", "prometheus.yml", "prometheus/alerts.yml", "../.goreleaser.yaml", "../.github/dependabot.yml", "../.github/actions/setup/action.yml"}
+	workflows, err := filepath.Glob("../.github/workflows/*.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(workflows) == 0 {
+		t.Fatal("no workflow files found")
+	}
+	files = append(files, workflows...)
 	k8s, err := filepath.Glob("kubernetes/*.yml")
 	if err != nil {
 		t.Fatal(err)

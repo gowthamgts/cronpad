@@ -1,0 +1,51 @@
+name: Security
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'go.mod'
+      - 'go.sum'
+      - 'tools/*/go.mod'
+      - 'tools/*/go.sum'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'web/package.json'
+      - 'web/packages/*/package.json'
+      - '.github/workflows/security.yml'
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  go-vuln:
+    name: Go vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: setup
+        uses: ./.github/actions/setup
+        with: {go: 'true'}
+      - run: just vuln-go
+      - name: Save Go cache
+        if: ${{ !cancelled() && steps.setup.outputs.go-cache-key != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: ${{ steps.setup.outputs.go-cache-key }}
+
+  web-audit:
+    name: Web dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/setup
+        with: {node: 'true'}
+      - run: just vuln-web
