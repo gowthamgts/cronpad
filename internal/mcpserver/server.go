@@ -134,7 +134,7 @@ func invoke(ctx context.Context, s Service, name string, action ext.Action, a ma
 			sc["timezone"] = tz
 			delete(a, "timezone")
 		}
-	case "pause_job", "resume_job", "trigger_job", "delete_job":
+	case "pause_job", "resume_job", "enable_job", "trigger_job", "test_job", "delete_job":
 		path += "/" + id
 		method = "POST"
 		if name == "delete_job" {
@@ -155,6 +155,13 @@ func invoke(ctx context.Context, s Service, name string, action ext.Action, a ma
 			return nil, fmt.Errorf("validation_failed: invalid run_id")
 		}
 		path = "/api/v1/runs/" + rid
+	case "retry_run":
+		rid := a["run_id"].(string)
+		if strings.ContainsAny(rid, "/?#") {
+			return nil, fmt.Errorf("validation_failed: invalid run_id")
+		}
+		method = "POST"
+		path = "/api/v1/runs/" + rid + "/retry"
 	case "get_stats":
 		if id != "" {
 			path += "/" + id
@@ -245,11 +252,19 @@ func definitions() []definition {
 	}
 	update["job_id"] = str()
 	add("update_job", "Update supplied fields only. Example: job_id='job_123', name='new report'.", false, true, update, "job_id")
-	for _, name := range []string{"pause_job", "resume_job", "trigger_job", "delete_job"} {
-		add(name, "Manage one job. Example: job_id='job_123'.", false, name == "delete_job" || name == "pause_job", map[string]any{"job_id": str()}, "job_id")
+	for _, name := range []string{"pause_job", "resume_job", "enable_job", "trigger_job", "test_job", "delete_job"} {
+		desc := "Manage one job. Example: job_id='job_123'."
+		switch name {
+		case "enable_job":
+			desc = "Re-enable an auto-disabled job. Example: job_id='job_123'."
+		case "test_job":
+			desc = "Send one unrecorded test delivery for a saved job. Example: job_id='job_123'."
+		}
+		add(name, desc, false, name == "delete_job" || name == "pause_job", map[string]any{"job_id": str()}, "job_id")
 	}
 	add("list_runs", "Read recent runs. Example: job_id='job_123', status='failed', limit=10.", true, false, map[string]any{"job_id": str(), "status": str(), "limit": integer(200), "cursor": str()}, "job_id")
 	add("get_run", "Read run details and all attempts/errors. Example: run_id='run_123'.", true, false, map[string]any{"run_id": str()}, "run_id")
+	add("retry_run", "Retry a failed run. Example: run_id='run_123'.", false, false, map[string]any{"run_id": str()}, "run_id")
 	add("get_stats", "Read success rate, p95 start lag and SLA breaches over 24h. Example: job_id='job_123'; omit for workspace.", true, false, map[string]any{"job_id": str()})
 	return out
 }
@@ -261,7 +276,8 @@ func ToolActions() map[string]ext.Action {
 		"validate_schedule": ext.JobsRead, "preview_schedule": ext.JobsRead,
 		"list_jobs": ext.JobsRead, "get_job": ext.JobsRead, "get_stats": ext.JobsRead,
 		"create_job": ext.JobsWrite, "update_job": ext.JobsWrite, "pause_job": ext.JobsWrite,
-		"resume_job": ext.JobsWrite, "trigger_job": ext.JobsTrigger, "delete_job": ext.JobsWrite,
-		"list_runs": ext.RunsRead, "get_run": ext.RunsRead,
+		"resume_job": ext.JobsWrite, "enable_job": ext.JobsWrite, "trigger_job": ext.JobsTrigger,
+		"test_job": ext.JobsWrite, "delete_job": ext.JobsWrite,
+		"list_runs": ext.RunsRead, "get_run": ext.RunsRead, "retry_run": ext.RunsRetry,
 	}
 }

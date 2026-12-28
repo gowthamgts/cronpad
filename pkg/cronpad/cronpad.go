@@ -138,7 +138,7 @@ func command(opts ...Option) *cobra.Command {
 		log, logging := entrypointLogger(cmd.Context(), args)
 		return containerentrypoint.Run(cmd.Context(), clock.New(), log, logging, args)
 	}})
-	root.AddCommand(health, scheduleCommand(clock.New()), jobsCommand(), mcpCommand())
+	root.AddCommand(health, scheduleCommand(clock.New()), jobsCommand(), runsCommand(), statsCommand(), mcpCommand())
 	root.AddCommand(adminCommands(&path)...)
 	return root
 }

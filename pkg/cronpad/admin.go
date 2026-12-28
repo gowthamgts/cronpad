@@ -83,7 +83,7 @@ func adminCommands(path *string) []*cobra.Command {
 	_ = key.MarkFlagRequired("email")
 	_ = key.MarkFlagRequired("name")
 	user.AddCommand(key)
-	secret := &cobra.Command{Use: "secrets", Short: "Manage encryption"}
+	secret := &cobra.Command{Use: "secrets", Short: "Manage workspace secrets and encryption"}
 	var newKey string
 	rekey := &cobra.Command{Use: "rekey", Short: "Re-encrypt credentials while the server is stopped", RunE: func(cmd *cobra.Command, _ []string) error {
 		c, dbs, e := open(cmd)
@@ -107,6 +107,7 @@ func adminCommands(path *string) []*cobra.Command {
 	rekey.Flags().StringVar(&newKey, "new-key", "", "new 32-byte base64 encryption key")
 	_ = rekey.MarkFlagRequired("new-key")
 	secret.AddCommand(rekey)
+	addSecretAPICommands(secret)
 	migrate := &cobra.Command{Use: "migrate", Short: "Apply database migrations", RunE: func(cmd *cobra.Command, _ []string) error {
 		_, dbs, e := open(cmd)
 		if e != nil {
