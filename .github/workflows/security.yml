@@ -12,6 +12,7 @@ on:
       - 'pnpm-workspace.yaml'
       - 'web/package.json'
       - 'web/packages/*/package.json'
+      - '.github/actions/**'
       - '.github/workflows/security.yml'
   schedule:
     - cron: '0 6 * * 1'
@@ -46,6 +47,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # pnpm audit only reads pnpm-lock.yaml and never creates the pnpm store,
+      # so setup-node's post-job cache save would fail on a cache miss.
       - uses: ./.github/actions/setup
-        with: {node: 'true'}
+        with: {node: 'true', node-cache: 'false'}
       - run: just vuln-web
