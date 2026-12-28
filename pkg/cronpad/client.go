@@ -262,7 +262,7 @@ func jobsCommand() *cobra.Command {
 	create.Flags().StringSliceVar(&tags, "tag", []string{}, "repeat or comma-separate tags")
 	create.Flags().IntVar(&retries, "retries", 5, "maximum attempts, including first attempt")
 	create.Flags().StringVarP(&file, "file", "f", "", "API JSON body file, or - for stdin")
-	jobs.AddCommand(create)
+	jobs.AddCommand(create, exportCommand(o), syncCommand(o), importCommand())
 	return jobs
 }
 func mcpCommand() *cobra.Command {
