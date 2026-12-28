@@ -27,7 +27,7 @@ jobs:
     name: Go vulnerabilities
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: setup
         uses: ./.github/actions/setup
         with: {go: 'true'}
@@ -46,7 +46,7 @@ jobs:
     name: Web dependency audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # pnpm audit only reads pnpm-lock.yaml and never creates the pnpm store,
       # so setup-node's post-job cache save would fail on a cache miss.
       - uses: ./.github/actions/setup
