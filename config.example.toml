@@ -127,7 +127,7 @@ scopes = ["openid", "email", "profile"]
 require_email_verified = true
 
 [secrets]
-encryption_key = ""              # 32-byte base64; required if secrets are used. Env override recommended.
+encryption_key = ""              # 32-byte base64; auto-generated beside database.path in selfhosted mode if empty. Required explicitly in hosted mode.
 
 [alerts.email]
 enabled = false

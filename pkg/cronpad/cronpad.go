@@ -21,6 +21,7 @@ import (
 	"github.com/gowthamgts/cronpad/internal/config"
 	"github.com/gowthamgts/cronpad/internal/containerentrypoint"
 	"github.com/gowthamgts/cronpad/internal/logx"
+	"github.com/gowthamgts/cronpad/internal/secrets"
 	"github.com/gowthamgts/cronpad/internal/telemetry"
 	"github.com/gowthamgts/cronpad/internal/version"
 	"github.com/gowthamgts/cronpad/pkg/ext"
@@ -78,8 +79,20 @@ func command(opts ...Option) *cobra.Command {
 		if !cfg.Auth.DevLogin && cfg.Auth.Google.ClientID == "" && cfg.Auth.GitHub.ClientID == "" && cfg.Auth.OIDC.Issuer == "" {
 			return fmt.Errorf("configure an OAuth provider or explicitly enable auth.dev_login for development")
 		}
-		if !cfg.Auth.DevLogin && cfg.Secrets.EncryptionKey == "" {
-			return fmt.Errorf("secrets.encryption_key is required to encrypt webhook signing secrets")
+		var autoKeyPath string
+		var autoKeyCreated bool
+		if cfg.Secrets.EncryptionKey == "" {
+			if cfg.Mode == "hosted" {
+				if !cfg.Auth.DevLogin {
+					return fmt.Errorf("secrets.encryption_key is required to encrypt webhook signing secrets")
+				}
+			} else {
+				var keyErr error
+				cfg.Secrets.EncryptionKey, autoKeyPath, autoKeyCreated, keyErr = secrets.EnsureFileKey(cfg.Database.Path)
+				if keyErr != nil {
+					return keyErr
+				}
+			}
 		}
 		telemetryRuntime, err := telemetry.Bootstrap(ctx, cfg.Telemetry)
 		if err != nil {
@@ -91,6 +104,13 @@ func command(opts ...Option) *cobra.Command {
 			_ = telemetryRuntime.Shutdown(shutdown)
 		}()
 		log := logx.Setup(logx.Config{Level: cfg.Logging.Level, Format: cfg.Logging.Format, AddSource: cfg.Logging.AddSource, Service: cfg.Telemetry.ServiceName, Version: version.Version}, os.Stdout, telemetryRuntime.Logs)
+		if autoKeyPath != "" {
+			if autoKeyCreated {
+				log.WarnContext(ctx, "generated encryption key for self-hosted instance; back up this file or set CRONPAD_SECRETS__ENCRYPTION_KEY", logx.Path, autoKeyPath)
+			} else {
+				log.InfoContext(ctx, "loaded encryption key from file", logx.Path, autoKeyPath)
+			}
+		}
 		a, err := app.New(ctx, cfg, o.edition, o.extensions, o.dashboard, clock.New(), log)
 		if err != nil {
 			return err
