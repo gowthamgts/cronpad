@@ -1,9 +1,8 @@
 # Contributing
 
-Before starting work, open an issue (or join a relevant existing issue) and discuss
-the proposed change with the maintainers. Once the approach is agreed on, raise a
-pull request and link the relevant issue. **Pull requests without a relevant issue
-will be closed by default.**
+Small fixes, documentation improvements, and tests are welcome as direct pull requests.
+For larger features or architectural changes, open an issue (or join an existing one) first
+to align on the approach before writing code.
 
 Run `just check` before submitting changes. Use commit email addresses linked to your GitHub account.
 

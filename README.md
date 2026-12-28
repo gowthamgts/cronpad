@@ -57,28 +57,20 @@ credit card, 50 jobs and 50,000 runs a month.
 ## Status
 
 cronpad is young: the first release was in October 2026 and versions are still
-`0.0.x`. It runs the hosted service at cronpad.com. Expect changes before 1.0, and
-read the production checklist below before relying on it.
-
-cronpad is developed with AI coding assistants, directed and reviewed by the
-maintainer. Changes are checked by the test suite: queue conformance tests, API
-contract tests against the OpenAPI spec, browser end-to-end tests and the load
-test behind the numbers below.
+`0.0.x`. It runs the hosted service at cronpad.com, backed by queue conformance
+tests, OpenAPI contract tests, browser end-to-end tests, and the load tests
+behind the numbers below. Expect changes before 1.0, and read the
+[self-hosting guide](docs/self-hosting.md) before relying on it in production.
 
 If cronpad is useful to you, a star helps other people find it.
 
 ## Self-hosting
 
-The image is `ghcr.io/gowthamgts/cronpad:latest` (or pin a version such as `0.0.5`).
-The [self-hosting guide](https://cronpad.com/docs/get-started/self-hosted) walks
-through `.env`, real sign-in (GitHub or Google) and your first job. Keep
-`CRONPAD_SECRETS__ENCRYPTION_KEY`: stored secrets can't be decrypted without it.
-
-Before relying on it, read the
-[production checklist](https://cronpad.com/docs/self-hosting/production-checklist)
-and [backup documentation](https://cronpad.com/docs/self-hosting/backups). Other
-install methods (Docker, Kubernetes, binary) are in the
-[installation guide](https://cronpad.com/docs/self-hosting/installation).
+The image is `ghcr.io/gowthamgts/cronpad:latest` (or pin a version such as `0.0.6`).
+See the in-repo [self-hosting guide](docs/self-hosting.md) for `.env` setup,
+OAuth/OIDC sign-in, Litestream backups, health checks, and the production checklist,
+or read the full docs at [cronpad.com/docs](https://cronpad.com/docs/get-started/self-hosted).
+Kubernetes manifests and local monitoring stacks live under [`deploy/`](deploy/README.md).
 
 ## Performance
 
