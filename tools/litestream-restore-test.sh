@@ -7,7 +7,7 @@ trap 'rm -rf "$scratch"' EXIT INT TERM
 if command -v litestream >/dev/null 2>&1; then
     litestream=$(command -v litestream)
 else
-    GOBIN="$scratch/bin" go install github.com/benbjohnson/litestream/cmd/litestream@v0.3.13
+    GOBIN="$scratch/bin" go install github.com/benbjohnson/litestream/cmd/litestream@v0.5.21
     litestream="$scratch/bin/litestream"
 fi
 mkdir -p "$scratch/bin"
