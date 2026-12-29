@@ -71,8 +71,11 @@ def wait_for(predicate, label, seconds=25):
     raise RuntimeError(f'timed out: {label}')
 
 def count():
-    with sqlite3.connect(data / 'history.db') as db:
+    db = sqlite3.connect(data / 'history.db')
+    try:
         return db.execute("SELECT count(*) FROM runs WHERE status='succeeded'").fetchone()[0]
+    finally:
+        db.close()
 
 def ready():
     return urllib.request.urlopen(f'http://127.0.0.1:{api_port}/readyz', timeout=1).status == 200
@@ -90,7 +93,7 @@ try:
                             {'Content-Type': 'application/json', 'X-CSRF-Token': csrf}))
     job = json.load(response)['id']
     wait_for(lambda: count() >= 3, 'runs before backup')
-    time.sleep(3)  # Allow the 0.3.x CLI sync interval; shutdown flushes the final WAL.
+    time.sleep(3)  # Allow Litestream's sync interval; shutdown flushes the final WAL.
     stop(first)
     before = count()
     # The wipe also removes the queue file, which is never replicated: restore must
@@ -100,11 +103,14 @@ try:
         if path.is_dir():
             shutil.rmtree(path)
         else:
-            path.unlink()
+            path.unlink(missing_ok=True)
     second = spawn(['cronpad', 'entrypoint', 'serve'], env=env)
     wait_for(ready, 'restored readiness')
-    with sqlite3.connect(data / 'cronpad.db') as db:
+    db = sqlite3.connect(data / 'cronpad.db')
+    try:
         assert db.execute('SELECT count(*) FROM jobs WHERE id=?', (job,)).fetchone()[0] == 1
+    finally:
+        db.close()
     restored = count()
     assert restored >= before, (restored, before)
     wait_for(lambda: count() > restored, 'scheduling resumes')
