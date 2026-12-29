@@ -1,0 +1,18 @@
+cronpad has been deployed as a single-replica Recreate Deployment backed by SQLite.
+
+1. Check readiness:
+   kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "cronpad.fullname" . }}
+
+2. Access the dashboard:
+{{- if .Values.ingress.enabled }}
+{{- range $host := .Values.ingress.hosts }}
+   https://{{ $host.host }}
+{{- end }}
+{{- else }}
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "cronpad.fullname" . }} 8080:{{ .Values.service.port }}
+   Open http://localhost:8080/
+{{- end }}
+
+Notes:
+- Keep the ReadWriteOnce PVC on local or block storage (never NFS/SMB/EFS).
+- Store CRONPAD_SECRETS__ENCRYPTION_KEY and auth credentials in a Secret referenced via secrets.existingSecret.

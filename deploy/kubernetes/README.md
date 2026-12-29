@@ -1,3 +1,6 @@
+For Helm deployments (with configurable Ingress, Secrets, Persistence, and
+Prometheus `ServiceMonitor`), see [`../charts/cronpad`](../charts/cronpad/README.md).
+
 Use a local/block storage class for the ReadWriteOnce PVC; never NFS/SMB/EFS.
 Apply a populated Secret, then `kubectl apply -f cronpad.yml`. The single replica
 and Recreate strategy enforce one process per SQLite directory. Upgrade by
