@@ -146,6 +146,30 @@ export async function devLogin(name: string): Promise<void> {
   }
 }
 
+export async function passwordLogin(email: string, password: string): Promise<void> {
+  const response = await window.fetch("/auth/password/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: { code?: string; message?: string } };
+    throw new ApiError(response.status, body.error?.code ?? "unauthorized", body.error?.message ?? "Invalid email or password");
+  }
+}
+
+export async function passwordRegister(email: string, password: string, name?: string): Promise<void> {
+  const response = await window.fetch("/auth/password/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, ...(name ? { name } : {}) }),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: { code?: string; message?: string } };
+    throw new ApiError(response.status, body.error?.code ?? "forbidden", body.error?.message ?? "Sign-up refused");
+  }
+}
+
 export async function logout(): Promise<void> {
   const response = await window.fetch("/auth/logout", {
     method: "POST",

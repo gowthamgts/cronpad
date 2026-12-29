@@ -16,6 +16,8 @@ import (
 type featuresAuth struct {
 	Providers       []string `json:"providers"`
 	DevLogin        bool     `json:"dev_login"`
+	Password        bool     `json:"password"`
+	Proxy           bool     `json:"proxy"`
 	OIDCDisplayName string   `json:"oidc_display_name,omitempty"`
 	// Signup is auth.allow_signup; Setup is true until the first user exists.
 	Signup bool `json:"signup"`
@@ -52,7 +54,7 @@ func MountFeatures(r chi.Router, c config.Config, publicURL string, providers []
 	}
 	body := Features{
 		PublicURL: publicURL,
-		Auth:      featuresAuth{Providers: names, DevLogin: c.Auth.DevLogin, OIDCDisplayName: c.Auth.OIDC.DisplayName, Signup: c.Auth.AllowSignup},
+		Auth:      featuresAuth{Providers: names, DevLogin: c.Auth.DevLogin, Password: c.Auth.Password.Enabled, Proxy: c.Auth.Proxy.Enabled, OIDCDisplayName: c.Auth.OIDC.DisplayName, Signup: c.Auth.AllowSignup},
 		Sinks:     featuresSinks{Webhook: c.Sinks.Webhook.Enabled, Command: c.Sinks.Command.Enabled && c.Mode != "hosted"},
 	}
 	body.Defaults = featuresDefaults{

@@ -126,6 +126,14 @@ display_name = "SSO"
 scopes = ["openid", "email", "profile"]
 require_email_verified = true
 
+[auth.password]
+enabled = false                  # local email/password sign-in (self-hosted); forced false in hosted mode
+
+[auth.proxy]
+enabled = false                  # trust identity headers from server.trusted_proxies (Authelia, Authentik, Cloudflare Access)
+email_header = "Remote-Email"
+name_header = "Remote-Name"
+
 [secrets]
 encryption_key = ""              # 32-byte base64; required if secrets are used. Env override recommended.
 

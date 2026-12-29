@@ -141,6 +141,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.getKeyStmt, err = db.PrepareContext(ctx, getKey); err != nil {
 		return nil, fmt.Errorf("error preparing query GetKey: %w", err)
 	}
+	if q.getPasswordHashStmt, err = db.PrepareContext(ctx, getPasswordHash); err != nil {
+		return nil, fmt.Errorf("error preparing query GetPasswordHash: %w", err)
+	}
 	if q.getSecretStmt, err = db.PrepareContext(ctx, getSecret); err != nil {
 		return nil, fmt.Errorf("error preparing query GetSecret: %w", err)
 	}
@@ -278,6 +281,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.upsertDirectoryUserStmt, err = db.PrepareContext(ctx, upsertDirectoryUser); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertDirectoryUser: %w", err)
+	}
+	if q.upsertPasswordHashStmt, err = db.PrepareContext(ctx, upsertPasswordHash); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertPasswordHash: %w", err)
 	}
 	if q.userByEmailStmt, err = db.PrepareContext(ctx, userByEmail); err != nil {
 		return nil, fmt.Errorf("error preparing query UserByEmail: %w", err)
@@ -504,6 +510,11 @@ func (q *Queries) Close() error {
 	if q.getKeyStmt != nil {
 		if cerr := q.getKeyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing getKeyStmt: %w", cerr)
+		}
+	}
+	if q.getPasswordHashStmt != nil {
+		if cerr := q.getPasswordHashStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getPasswordHashStmt: %w", cerr)
 		}
 	}
 	if q.getSecretStmt != nil {
@@ -736,6 +747,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing upsertDirectoryUserStmt: %w", cerr)
 		}
 	}
+	if q.upsertPasswordHashStmt != nil {
+		if cerr := q.upsertPasswordHashStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertPasswordHashStmt: %w", cerr)
+		}
+	}
 	if q.userByEmailStmt != nil {
 		if cerr := q.userByEmailStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing userByEmailStmt: %w", cerr)
@@ -859,6 +875,7 @@ type Queries struct {
 	getIdempotencyStmt           *sql.Stmt
 	getJobStmt                   *sql.Stmt
 	getKeyStmt                   *sql.Stmt
+	getPasswordHashStmt          *sql.Stmt
 	getSecretStmt                *sql.Stmt
 	getWorkspaceStmt             *sql.Stmt
 	hasUsersStmt                 *sql.Stmt
@@ -905,6 +922,7 @@ type Queries struct {
 	updateJobStmt                *sql.Stmt
 	updateUserEmailStmt          *sql.Stmt
 	upsertDirectoryUserStmt      *sql.Stmt
+	upsertPasswordHashStmt       *sql.Stmt
 	userByEmailStmt              *sql.Stmt
 	userByIDStmt                 *sql.Stmt
 	userWorkspacesStmt           *sql.Stmt
@@ -959,6 +977,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		getIdempotencyStmt:           q.getIdempotencyStmt,
 		getJobStmt:                   q.getJobStmt,
 		getKeyStmt:                   q.getKeyStmt,
+		getPasswordHashStmt:          q.getPasswordHashStmt,
 		getSecretStmt:                q.getSecretStmt,
 		getWorkspaceStmt:             q.getWorkspaceStmt,
 		hasUsersStmt:                 q.hasUsersStmt,
@@ -1005,6 +1024,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		updateJobStmt:                q.updateJobStmt,
 		updateUserEmailStmt:          q.updateUserEmailStmt,
 		upsertDirectoryUserStmt:      q.upsertDirectoryUserStmt,
+		upsertPasswordHashStmt:       q.upsertPasswordHashStmt,
 		userByEmailStmt:              q.userByEmailStmt,
 		userByIDStmt:                 q.userByIDStmt,
 		userWorkspacesStmt:           q.userWorkspacesStmt,

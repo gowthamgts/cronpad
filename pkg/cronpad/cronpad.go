@@ -75,8 +75,8 @@ func command(opts ...Option) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if !cfg.Auth.DevLogin && cfg.Auth.Google.ClientID == "" && cfg.Auth.GitHub.ClientID == "" && cfg.Auth.OIDC.Issuer == "" {
-			return fmt.Errorf("configure an OAuth provider or explicitly enable auth.dev_login for development")
+		if !cfg.Auth.DevLogin && !cfg.Auth.Password.Enabled && !cfg.Auth.Proxy.Enabled && cfg.Auth.Google.ClientID == "" && cfg.Auth.GitHub.ClientID == "" && cfg.Auth.OIDC.Issuer == "" {
+			return fmt.Errorf("configure an OAuth provider, local password auth (auth.password.enabled), reverse-proxy auth (auth.proxy.enabled), or explicitly enable auth.dev_login for development")
 		}
 		if !cfg.Auth.DevLogin && cfg.Secrets.EncryptionKey == "" {
 			return fmt.Errorf("secrets.encryption_key is required to encrypt webhook signing secrets")

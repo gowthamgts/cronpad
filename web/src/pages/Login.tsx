@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { LogIn } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { ApiError, devLogin } from "@/api/client";
+import { ApiError, devLogin, passwordLogin, passwordRegister } from "@/api/client";
 import { useFeatures } from "@/api/hooks";
 import { Field } from "@/components/Field";
 import { Logo } from "@/components/Logo";
@@ -35,8 +35,15 @@ export function LoginPage({ setup = false, redirect, error: refusal }: LoginPage
   const client = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState("developer");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [registerMode, setRegisterMode] = useState(setup);
   const [error, setError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const destination = redirect?.startsWith("/") && !redirect.startsWith("//") ? redirect : "/";
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -50,7 +57,7 @@ export function LoginPage({ setup = false, redirect, error: refusal }: LoginPage
       await devLogin(name.trim());
       await client.invalidateQueries();
       // redirect is a path inside the app; ignore anything that is not.
-      await navigate({ to: redirect?.startsWith("/") && !redirect.startsWith("//") ? redirect : "/" });
+      await navigate({ to: destination });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Sign-in failed");
     } finally {
@@ -58,8 +65,43 @@ export function LoginPage({ setup = false, redirect, error: refusal }: LoginPage
     }
   }
 
+  async function submitPassword(e: FormEvent) {
+    e.preventDefault();
+    const creating = setup || registerMode;
+    if (!email.trim()) {
+      setPasswordError("Enter an email address");
+      return;
+    }
+    if (creating && password.length < 10) {
+      setPasswordError("Password must be at least 10 characters");
+      return;
+    }
+    if (!password) {
+      setPasswordError("Enter your password");
+      return;
+    }
+    setBusy(true);
+    setPasswordError(null);
+    try {
+      if (creating) {
+        await passwordRegister(email.trim(), password, fullName.trim() || undefined);
+      } else {
+        await passwordLogin(email.trim(), password);
+      }
+      await client.invalidateQueries();
+      await navigate({ to: destination });
+    } catch (err) {
+      setPasswordError(err instanceof ApiError ? err.message : "Sign-in failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const providers = features.data?.auth.providers ?? [];
   const devEnabled = features.data?.auth.dev_login ?? false;
+  const passwordEnabled = features.data?.auth.password ?? false;
+  const proxyEnabled = features.data?.auth.proxy ?? false;
+  const anyAuth = providers.length > 0 || devEnabled || passwordEnabled || proxyEnabled;
   // Each page sends people to the other once the server's setup state is known; not mid
   // sign-in, where the first account just ended setup and the dashboard is next.
   if (!busy && features.data && features.data.auth.setup !== setup) {
@@ -105,9 +147,63 @@ export function LoginPage({ setup = false, redirect, error: refusal }: LoginPage
                 Continue with {p === "oidc:default" ? (features.data?.auth.oidc_display_name || "SSO") : (PROVIDER_LABELS[p] ?? p)}
               </a>
             ))}
+            {proxyEnabled ? (
+              <a href="/auth/proxy/login" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                <LogIn aria-hidden="true" />
+                Continue with SSO
+              </a>
+            ) : null}
+            {passwordEnabled ? (
+              <form onSubmit={submitPassword} className="grid gap-3" aria-labelledby="password-auth-title" noValidate>
+                {providers.length > 0 || proxyEnabled ? <hr className="my-1" /> : null}
+                <CardTitle id="password-auth-title" className="text-sm">
+                  {setup ? "Create admin account" : registerMode ? "Create account" : "Sign in with password"}
+                </CardTitle>
+                {passwordError ? (
+                  <p role="alert" className="rounded border border-destructive px-3 py-2 text-sm">
+                    {passwordError}
+                  </p>
+                ) : null}
+                <Field label="Email">
+                  {(p) => <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
+                </Field>
+                {setup || registerMode ? (
+                  <Field label="Name">
+                    {(p) => <Input {...p} autoComplete="name" placeholder="Optional" value={fullName} onChange={(e) => setFullName(e.target.value)} />}
+                  </Field>
+                ) : null}
+                <Field label="Password">
+                  {(p) => (
+                    <Input
+                      {...p}
+                      type="password"
+                      autoComplete={setup || registerMode ? "new-password" : "current-password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Button type="submit" disabled={busy}>
+                  <LogIn aria-hidden="true" />
+                  {busy ? "Working…" : setup ? "Create account" : registerMode ? "Sign up" : "Sign in"}
+                </Button>
+                {!setup && features.data?.auth.signup ? (
+                  <button
+                    type="button"
+                    className="text-left text-xs text-band-soft underline underline-offset-4 hover:text-band-ink"
+                    onClick={() => {
+                      setRegisterMode((v) => !v);
+                      setPasswordError(null);
+                    }}
+                  >
+                    {registerMode ? "Already have an account? Sign in" : "Need an account? Create one"}
+                  </button>
+                ) : null}
+              </form>
+            ) : null}
             {devEnabled ? (
               <form onSubmit={submit} className="grid gap-3" aria-labelledby="dev-login-title" noValidate>
-                {providers.length > 0 ? <hr className="my-1" /> : null}
+                {providers.length > 0 || proxyEnabled || passwordEnabled ? <hr className="my-1" /> : null}
                 <CardTitle id="dev-login-title" className="text-sm">
                   Development login
                 </CardTitle>
@@ -121,10 +217,10 @@ export function LoginPage({ setup = false, redirect, error: refusal }: LoginPage
                 </Button>
               </form>
             ) : null}
-            {features.isSuccess && providers.length === 0 && !devEnabled ? (
+            {features.isSuccess && !anyAuth ? (
               <p className="text-sm text-band-soft">No sign-in method is configured on this server.</p>
             ) : null}
-            {setup && providers.length > 0 ? (
+            {setup && (providers.length > 0 || passwordEnabled || proxyEnabled) ? (
               <p className="text-sm text-band-soft">
                 {features.data?.auth.signup
                   ? "Sign-up is open: anyone who can sign in here gets their own account. Limit it with auth.allowed_email_domains."

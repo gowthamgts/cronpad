@@ -309,3 +309,15 @@ func TestQueuePathFollowsDatabasePath(t *testing.T) {
 		t.Fatal(cfg.QueuePath(), err)
 	}
 }
+
+func TestProxyAuthRequiresTrustedProxies(t *testing.T) {
+	t.Setenv("CRONPAD_AUTH__PROXY__ENABLED", "true")
+	if _, err := Load(context.Background(), "", nil, nil, nil); err == nil || !strings.Contains(err.Error(), "server.trusted_proxies") {
+		t.Fatalf("expected trusted_proxies error, got %v", err)
+	}
+	t.Setenv("CRONPAD_SERVER__TRUSTED_PROXIES", "10.0.0.0/8")
+	cfg, err := Load(context.Background(), "", nil, nil, nil)
+	if err != nil || !cfg.Auth.Proxy.Enabled || cfg.Auth.Proxy.EmailHeader != "Remote-Email" {
+		t.Fatalf("expected valid proxy auth config, got %+v %v", cfg.Auth.Proxy, err)
+	}
+}

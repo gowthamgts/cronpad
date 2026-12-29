@@ -129,6 +129,12 @@ type User struct {
 	DeactivatedAt sql.NullInt64  `json:"deactivated_at"`
 }
 
+type UserPassword struct {
+	UserID       string `json:"user_id"`
+	PasswordHash string `json:"password_hash"`
+	UpdatedAt    int64  `json:"updated_at"`
+}
+
 type Workspace struct {
 	ID              string         `json:"id"`
 	Name            string         `json:"name"`

@@ -13,8 +13,8 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { LoginPage } from "./Login";
 
-function features(auth: { setup: boolean; signup: boolean; providers?: string[] }) {
-  const body = { public_url: "", sinks: {}, defaults: {}, auth: { providers: ["google"], dev_login: false, ...auth } };
+function features(auth: { setup: boolean; signup: boolean; providers?: string[]; password?: boolean; proxy?: boolean }) {
+  const body = { public_url: "", sinks: {}, defaults: {}, auth: { providers: ["google"], dev_login: false, password: false, proxy: false, ...auth } };
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })));
 }
 
@@ -62,5 +62,21 @@ describe("LoginPage", () => {
     features({ setup: false, signup: false });
     renderPage({ error: "signup_closed" });
     expect(await screen.findByRole("alert")).toHaveTextContent("This server doesn't take new accounts");
+  });
+
+  it("renders password setup and reverse-proxy SSO options when enabled", async () => {
+    features({ setup: true, signup: false, providers: [], password: true, proxy: true });
+    renderPage({ setup: true });
+    expect(await screen.findByRole("link", { name: "Continue with SSO" })).toHaveAttribute("href", "/auth/proxy/login");
+    expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+  });
+
+  it("renders password sign-in and optional signup toggle on login", async () => {
+    features({ setup: false, signup: true, providers: [], password: true });
+    renderPage({});
+    expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Need an account? Create one" })).toBeInTheDocument();
   });
 });

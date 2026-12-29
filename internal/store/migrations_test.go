@@ -10,7 +10,7 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-// Each independent database ships one v0 baseline, reversible as a unit.
+// Each independent database starts from the 00001 baseline and stays fully reversible.
 func TestV0Baselines(t *testing.T) {
 	for _, kind := range []string{"control", "history"} {
 		t.Run(kind, func(t *testing.T) {
@@ -23,8 +23,8 @@ func TestV0Baselines(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(entries) != 1 || entries[0].Name() != "00001_initial.sql" {
-				t.Fatalf("unexpected baseline files: %v", entries)
+			if len(entries) == 0 || entries[0].Name() != "00001_initial.sql" {
+				t.Fatalf("unexpected migration files: %v", entries)
 			}
 			db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "baseline.db"))
 			if err != nil {
@@ -44,8 +44,8 @@ func TestV0Baselines(t *testing.T) {
 					t.Fatal(err)
 				}
 				version, err := p.GetDBVersion(ctx)
-				if err != nil || version != 1 {
-					t.Fatalf("version=%d err=%v", version, err)
+				if err != nil || version != int64(len(entries)) {
+					t.Fatalf("version=%d want=%d err=%v", version, len(entries), err)
 				}
 				if results, err := p.Up(ctx); err != nil || len(results) != 0 {
 					t.Fatalf("restart migrations=%v err=%v", results, err)
