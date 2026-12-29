@@ -1,0 +1,15 @@
+apiVersion: v2
+name: cronpad
+description: Durable cron scheduler for webhooks and commands backed by SQLite
+type: application
+version: 0.1.0
+appVersion: "0.0.6"
+home: https://cronpad.com
+sources:
+  - https://github.com/gowthamgts/cronpad
+keywords:
+  - cron
+  - scheduler
+  - webhooks
+  - sqlite
+  - mcp

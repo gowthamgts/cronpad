@@ -11,7 +11,7 @@ import (
 )
 
 func TestDeploymentYAML(t *testing.T) {
-	files := []string{"../docker-compose.yml", "docker-compose.yml", "docker-compose.seaweedfs.yml", "litestream.yml", "otel-collector.yml", "prometheus.yml", "prometheus/alerts.yml", "../.goreleaser.yaml", "../.github/dependabot.yml", "../.github/actions/setup/action.yml"}
+	files := []string{"../docker-compose.yml", "docker-compose.yml", "docker-compose.seaweedfs.yml", "litestream.yml", "otel-collector.yml", "prometheus.yml", "prometheus/alerts.yml", "charts/cronpad/Chart.yaml", "charts/cronpad/values.yaml", "../.goreleaser.yaml", "../.github/dependabot.yml", "../.github/actions/setup/action.yml"}
 	workflows, err := filepath.Glob("../.github/workflows/*.yml")
 	if err != nil {
 		t.Fatal(err)

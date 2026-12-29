@@ -1,0 +1,98 @@
+image:
+  repository: ghcr.io/gowthamgts/cronpad
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+terminationGracePeriodSeconds: 45
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: cron.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: cronpad-tls
+  #    hosts:
+  #      - cron.example.com
+
+persistence:
+  enabled: true
+  # Use a local or block storage class (EBS, GCE PD, Longhorn, etc.); never NFS/SMB/EFS.
+  storageClass: ""
+  existingClaim: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 20Gi
+  annotations: {}
+
+config:
+  publicUrl: ""
+  commandSinkEnabled: false
+  trustedProxies: []
+  # Additional CRONPAD_* (or LITESTREAM_*) non-secret environment variables.
+  extraEnv: {}
+
+secrets:
+  # Name of an existing Secret whose keys are mounted via envFrom (recommended for production).
+  existingSecret: ""
+  # Inline secret values used only when existingSecret is empty.
+  env: {}
+  #  CRONPAD_SECRETS__ENCRYPTION_KEY: ""
+  #  CRONPAD_AUTH__GITHUB__CLIENT_ID: ""
+  #  CRONPAD_AUTH__GITHUB__CLIENT_SECRET: ""
+
+metrics:
+  enabled: false
+  port: 9090
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+
+resources:
+  requests:
+    cpu: "1"
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
