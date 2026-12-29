@@ -312,7 +312,7 @@ func (e *Engine) Process(ctx context.Context, w Work) error {
 			if err != nil {
 				return err
 			}
-			if open != 0 {
+			if open {
 				skipped = true
 				if e.Limits != nil {
 					e.Limits.Release(reservationKey)
