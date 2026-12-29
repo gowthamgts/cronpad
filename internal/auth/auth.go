@@ -293,8 +293,7 @@ func (s *Service) Login(ctx context.Context, w http.ResponseWriter, r *http.Requ
 
 // HasUsers reports whether anyone has an account yet; until then the dashboard shows onboarding.
 func (s *Service) HasUsers(ctx context.Context) (bool, error) {
-	n, err := s.Store.ControlReader().HasUsers(ctx)
-	return n != 0, err
+	return s.Store.ControlReader().HasUsers(ctx)
 }
 
 // Sign-in refusals the dashboard explains to the person signing in.
@@ -364,7 +363,7 @@ func (s *Service) Account(ctx context.Context, provider string, p Profile) (sqli
 				if e != nil {
 					return e
 				}
-				if exists != 0 {
+				if exists {
 					return ErrSignupClosed
 				}
 			}
