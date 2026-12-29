@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -75,7 +76,7 @@ func TestMCPFlowAndIsolation(t *testing.T) {
 	defer server.Close()
 	s := mcpConnect(t, server.URL+"/mcp", key)
 	tools, e := s.ListTools(context.Background(), nil)
-	if e != nil || len(tools.Tools) != 13 {
+	if e != nil || len(tools.Tools) != 16 {
 		t.Fatalf("tools: %+v %v", tools, e)
 	}
 	for _, tool := range tools.Tools {
@@ -169,6 +170,24 @@ func TestMCPFlowAndIsolation(t *testing.T) {
 	mcpCall(t, s, "update_job", map[string]any{"job_id": id, "timezone": "UTC", "sla_threshold": nil}, "")
 	mcpCall(t, s, "pause_job", map[string]any{"job_id": id}, "")
 	mcpCall(t, s, "resume_job", map[string]any{"job_id": id}, "")
+	if _, err := f.a.deps.Control.ExecContext(context.Background(), "UPDATE jobs SET state = 'disabled', disabled_reason = 'auto' WHERE id = ?", id); err != nil {
+		t.Fatal(err)
+	}
+	mcpCall(t, s, "enable_job", map[string]any{"job_id": id}, "")
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
+	defer receiver.Close()
+	mcpCall(t, s, "update_job", map[string]any{"job_id": id, "sink": map[string]any{"kind": "webhook", "config": map[string]any{"url": receiver.URL}}}, "")
+	tested := mcpCall(t, s, "test_job", map[string]any{"job_id": id}, "")
+	if tested["outcome"] != "success" {
+		t.Fatalf("test_job: %+v", tested)
+	}
+	if _, err := f.a.deps.History.ExecContext(context.Background(), "UPDATE runs SET status = 'failed' WHERE id = ?", runID); err != nil {
+		t.Fatal(err)
+	}
+	retried := mcpCall(t, s, "retry_run", map[string]any{"run_id": runID}, "")
+	if retried["trigger"] != "retry_manual" {
+		t.Fatalf("retry_run: %+v", retried)
+	}
 	mcpCall(t, s, "delete_job", map[string]any{"job_id": id}, "")
 }
 func TestTransportAuthDisabledAndPath(t *testing.T) {

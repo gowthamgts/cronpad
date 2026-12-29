@@ -122,10 +122,13 @@ func TestEveryMCPToolMatchesUnderlyingV1ScopeOracle(t *testing.T) {
 		"update_job":        {"PATCH", "/api/v1/jobs/job_test", map[string]any{"job_id": "job_test", "name": "updated"}},
 		"pause_job":         {"POST", "/api/v1/jobs/job_test/pause", map[string]any{"job_id": "job_test"}},
 		"resume_job":        {"POST", "/api/v1/jobs/job_test/resume", map[string]any{"job_id": "job_test"}},
+		"enable_job":        {"POST", "/api/v1/jobs/job_test/enable", map[string]any{"job_id": "job_test"}},
 		"trigger_job":       {"POST", "/api/v1/jobs/job_test/trigger", map[string]any{"job_id": "job_test"}},
+		"test_job":          {"POST", "/api/v1/jobs/job_test/test", map[string]any{"job_id": "job_test"}},
 		"delete_job":        {"DELETE", "/api/v1/jobs/job_test", map[string]any{"job_id": "job_test"}},
 		"list_runs":         {"GET", "/api/v1/jobs/job_test/runs", map[string]any{"job_id": "job_test"}},
 		"get_run":           {"GET", "/api/v1/runs/run_test", map[string]any{"run_id": "run_test"}},
+		"retry_run":         {"POST", "/api/v1/runs/run_test/retry", map[string]any{"run_id": "run_test"}},
 		"get_stats":         {"GET", "/api/v1/stats/overview", map[string]any{}},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
