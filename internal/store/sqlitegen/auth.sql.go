@@ -272,6 +272,17 @@ func (q *Queries) FindSession(ctx context.Context, arg FindSessionParams) ([]byt
 	return data, err
 }
 
+const getPasswordHash = `-- name: GetPasswordHash :one
+SELECT password_hash FROM user_passwords WHERE user_id=?
+`
+
+func (q *Queries) GetPasswordHash(ctx context.Context, userID string) (string, error) {
+	row := q.queryRow(ctx, q.getPasswordHashStmt, getPasswordHash, userID)
+	var password_hash string
+	err := row.Scan(&password_hash)
+	return password_hash, err
+}
+
 const getSecret = `-- name: GetSecret :one
 SELECT ciphertext FROM secrets WHERE workspace_id=? AND name=?
 `
@@ -636,6 +647,21 @@ type UpdateUserEmailParams struct {
 
 func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) error {
 	_, err := q.exec(ctx, q.updateUserEmailStmt, updateUserEmail, arg.Email, arg.ID)
+	return err
+}
+
+const upsertPasswordHash = `-- name: UpsertPasswordHash :exec
+INSERT INTO user_passwords(user_id,password_hash,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at
+`
+
+type UpsertPasswordHashParams struct {
+	UserID       string `json:"user_id"`
+	PasswordHash string `json:"password_hash"`
+	UpdatedAt    int64  `json:"updated_at"`
+}
+
+func (q *Queries) UpsertPasswordHash(ctx context.Context, arg UpsertPasswordHashParams) error {
+	_, err := q.exec(ctx, q.upsertPasswordHashStmt, upsertPasswordHash, arg.UserID, arg.PasswordHash, arg.UpdatedAt)
 	return err
 }
 

@@ -66,3 +66,7 @@ UPDATE users SET email=? WHERE id=?;
 SELECT EXISTS(SELECT 1 FROM users);
 -- name: CountActiveUsers :one
 SELECT count(*) FROM users WHERE deactivated_at IS NULL;
+-- name: GetPasswordHash :one
+SELECT password_hash FROM user_passwords WHERE user_id=?;
+-- name: UpsertPasswordHash :exec
+INSERT INTO user_passwords(user_id,password_hash,updated_at) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at;

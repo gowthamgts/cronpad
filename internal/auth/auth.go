@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -72,6 +73,8 @@ type Service struct {
 	SigningKey []byte
 	Secure     bool
 	Hosted     bool
+	// TrustedProxies holds parsed CIDRs from server.trusted_proxies for reverse-proxy auth checks.
+	TrustedProxies []netip.Prefix
 	// CookieDomain is config.SharedCookieDomain: where the signed-in hint cookie is written ("" = no hint).
 	CookieDomain string
 	Limits       *limits.Registry
@@ -136,7 +139,13 @@ func New(ctx context.Context, s store.Store, clk clockwork.Clock, c config.Confi
 	sessions.Cookie.SameSite = http.SameSiteLaxMode
 	sessions.Cookie.Secure = strings.HasPrefix(c.Server.PublicURL, "https://")
 	sessions.Cookie.Persist = true
-	return &Service{Store: s, Clock: clk, Config: c.Auth, Sessions: sessions, Registry: &Registry{}, Authz: &Authorization{}, Providers: map[string]Provider{}, SigningKey: key, Secure: sessions.Cookie.Secure, Hosted: c.Mode == "hosted", CookieDomain: c.SharedCookieDomain()}
+	var trusted []netip.Prefix
+	for _, cidr := range c.Server.TrustedProxies {
+		if p, err := netip.ParsePrefix(cidr); err == nil {
+			trusted = append(trusted, p)
+		}
+	}
+	return &Service{Store: s, Clock: clk, Config: c.Auth, Sessions: sessions, Registry: &Registry{}, Authz: &Authorization{}, Providers: map[string]Provider{}, SigningKey: key, Secure: sessions.Cookie.Secure, Hosted: c.Mode == "hosted", TrustedProxies: trusted, CookieDomain: c.SharedCookieDomain()}
 }
 
 // signedInHint is a non-secret cookie on the parent domain shared with the public site. It only tells
@@ -426,25 +435,31 @@ func (s *Service) auditSignup(ctx context.Context, workspace, provider string, u
 	return s.Store.History().WriteAudit(ctx, historygen.WriteAuditParams{ID: "audit_" + aid, WorkspaceID: workspace, Actor: "user:" + user.ID, Action: "user.signup", Target: sql.NullString{String: user.ID, Valid: true}, Details: sql.NullString{String: string(details), Valid: true}, CreatedAt: now.UnixMilli()})
 }
 func (s *Service) Mount(r chi.Router) {
+	loginLimit := httprate.LimitBy(10, time.Minute, func(r *http.Request) (string, error) {
+		// Set by app.New from server.trusted_proxies; the TCP peer otherwise.
+		if ip := middleware.GetClientIP(r.Context()); ip != "" {
+			return ip, nil
+		}
+		host, _, e := net.SplitHostPort(r.RemoteAddr)
+		if e != nil {
+			host = r.RemoteAddr
+		}
+		return httprate.CanonicalizeIP(host), nil
+	}, httprate.WithResponseHeaders(httprate.ResponseHeaders{Limit: "RateLimit-Limit", Remaining: "RateLimit-Remaining", Reset: "RateLimit-Reset", RetryAfter: "Retry-After"}), httprate.WithLimitHandler(func(w http.ResponseWriter, _ *http.Request) {
+		Error(w, 429, "rate_limited", "sign-in rate limit exceeded")
+	}))
 	public := r
 	if s.Hosted {
-		public = r.With(httprate.LimitBy(10, time.Minute, func(r *http.Request) (string, error) {
-			// Set by app.New from server.trusted_proxies; the TCP peer otherwise.
-			if ip := middleware.GetClientIP(r.Context()); ip != "" {
-				return ip, nil
-			}
-			host, _, e := net.SplitHostPort(r.RemoteAddr)
-			if e != nil {
-				host = r.RemoteAddr
-			}
-			return httprate.CanonicalizeIP(host), nil
-		}, httprate.WithResponseHeaders(httprate.ResponseHeaders{Limit: "RateLimit-Limit", Remaining: "RateLimit-Remaining", Reset: "RateLimit-Reset", RetryAfter: "Retry-After"}), httprate.WithLimitHandler(func(w http.ResponseWriter, _ *http.Request) {
-			Error(w, 429, "rate_limited", "sign-in rate limit exceeded")
-		})))
+		public = r.With(loginLimit)
 	}
 	public.Get("/auth/sso", s.sso)
+	public.Get("/auth/proxy/login", s.loginProxy)
 	public.Get("/auth/{provider}/login", s.begin)
 	public.Get("/auth/{provider}/callback", s.callback)
+	// Password endpoints are always rate-limited to mitigate credential stuffing.
+	passwordRoutes := r.With(loginLimit)
+	passwordRoutes.Post("/auth/password/register", s.registerPassword)
+	passwordRoutes.Post("/auth/password/login", s.loginPassword)
 	r.With(s.Middleware).Post("/auth/logout", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if e := s.Sessions.Destroy(r.Context()); e != nil {

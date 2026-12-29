@@ -49,6 +49,7 @@ type Querier interface {
 	GetIdempotency(ctx context.Context, arg GetIdempotencyParams) (IdempotencyRecord, error)
 	GetJob(ctx context.Context, arg GetJobParams) (Job, error)
 	GetKey(ctx context.Context, arg GetKeyParams) (ApiKey, error)
+	GetPasswordHash(ctx context.Context, userID string) (string, error)
 	GetSecret(ctx context.Context, arg GetSecretParams) ([]byte, error)
 	GetWorkspace(ctx context.Context, id string) (Workspace, error)
 	HasUsers(ctx context.Context) (int64, error)
@@ -97,6 +98,7 @@ type Querier interface {
 	UpdateJob(ctx context.Context, arg UpdateJobParams) (Job, error)
 	UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) error
 	UpsertDirectoryUser(ctx context.Context, arg UpsertDirectoryUserParams) (User, error)
+	UpsertPasswordHash(ctx context.Context, arg UpsertPasswordHashParams) error
 	UserByEmail(ctx context.Context, email string) (User, error)
 	UserByID(ctx context.Context, id string) (User, error)
 	UserWorkspaces(ctx context.Context, userID string) ([]Workspace, error)

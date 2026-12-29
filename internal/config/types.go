@@ -141,14 +141,28 @@ type ConfigAuthOIDC struct {
 	RequireEmailVerified bool     `koanf:"require_email_verified"`
 }
 
+// ConfigAuthPassword configures local email/password sign-in for self-hosted instances.
+type ConfigAuthPassword struct {
+	Enabled bool `koanf:"enabled"`
+}
+
+// ConfigAuthProxy trusts identity headers from a reverse proxy listed in server.trusted_proxies.
+type ConfigAuthProxy struct {
+	Enabled     bool   `koanf:"enabled"`
+	EmailHeader string `koanf:"email_header"`
+	NameHeader  string `koanf:"name_header"`
+}
+
 type ConfigAuth struct {
-	OIDC                ConfigAuthOIDC   `koanf:"oidc"`
-	SessionLifetime     Duration         `koanf:"session_lifetime" validate:"gt=0"`
-	AllowedEmailDomains []string         `koanf:"allowed_email_domains"`
-	AllowSignup         bool             `koanf:"allow_signup"`
-	DevLogin            bool             `koanf:"dev_login"`
-	Google              ConfigAuthGoogle `koanf:"google"`
-	GitHub              ConfigAuthGitHub `koanf:"github"`
+	OIDC                ConfigAuthOIDC     `koanf:"oidc"`
+	Password            ConfigAuthPassword `koanf:"password"`
+	Proxy               ConfigAuthProxy    `koanf:"proxy"`
+	SessionLifetime     Duration           `koanf:"session_lifetime" validate:"gt=0"`
+	AllowedEmailDomains []string           `koanf:"allowed_email_domains"`
+	AllowSignup         bool               `koanf:"allow_signup"`
+	DevLogin            bool               `koanf:"dev_login"`
+	Google              ConfigAuthGoogle   `koanf:"google"`
+	GitHub              ConfigAuthGitHub   `koanf:"github"`
 }
 
 type ConfigSecrets struct {

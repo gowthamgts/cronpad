@@ -387,11 +387,13 @@ components:
         auth:
           type: object
           additionalProperties: false
-          required: [providers, dev_login, signup, setup]
+          required: [providers, dev_login, password, proxy, signup, setup]
           properties:
             oidc_display_name: {type: string, description: "Display label for the instance OIDC login provider."}
             providers: {type: array, items: {type: string}, description: "Names usable in /auth/{provider}/login."}
             dev_login: {type: boolean}
+            password: {type: boolean, description: "Whether local email/password sign-in is enabled (auth.password.enabled)."}
+            proxy: {type: boolean, description: "Whether trusted reverse-proxy header authentication is enabled (auth.proxy.enabled)."}
             signup: {type: boolean, description: "Whether a new person may create an account (auth.allow_signup). The first user of an empty server always may."}
             setup: {type: boolean, description: "True until the first user has signed in; the dashboard shows onboarding."}
         sinks:
@@ -1166,6 +1168,56 @@ paths:
       responses:
         '204':
           description: Successful response.
+        default: {$ref: '#/components/responses/Error'}
+  /auth/password/register:
+    post:
+      operationId: registerPassword
+      summary: Create a local email/password account and sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email: {type: string}
+                password: {type: string}
+                name: {type: string}
+      responses:
+        '204':
+          description: Account created and session established.
+        default: {$ref: '#/components/responses/Error'}
+  /auth/password/login:
+    post:
+      operationId: loginPassword
+      summary: Sign in with a local email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email: {type: string}
+                password: {type: string}
+      responses:
+        '204':
+          description: Session established.
+        default: {$ref: '#/components/responses/Error'}
+  /auth/proxy/login:
+    get:
+      operationId: loginProxy
+      summary: Sign in using verified reverse-proxy identity headers
+      security: []
+      responses:
+        '302':
+          description: Session established; redirects to /.
+        '303':
+          description: "Sign-in refused by policy; redirects to /login?error=signup_closed or /login?error=domain_not_allowed."
         default: {$ref: '#/components/responses/Error'}
   /auth/sso:
     get:
