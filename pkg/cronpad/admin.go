@@ -91,7 +91,19 @@ func adminCommands(path *string) []*cobra.Command {
 			return e
 		}
 		defer func() { _ = dbs.Close() }()
-		v, e := secrets.New(c.Secrets.EncryptionKey, store.New(dbs))
+		key := c.Secrets.EncryptionKey
+		var keyFilePath string
+		if key == "" && c.Mode != "hosted" {
+			loaded, filePath, exists, err := secrets.ReadFileKey(c.Database.Path)
+			if err != nil {
+				return err
+			}
+			if exists {
+				key = loaded
+				keyFilePath = filePath
+			}
+		}
+		v, e := secrets.New(key, store.New(dbs))
 		if e != nil {
 			return e
 		}
@@ -99,6 +111,10 @@ func adminCommands(path *string) []*cobra.Command {
 			return e
 		}
 		if e = v.Rekey(cmd.Context(), newKey); e != nil {
+			return e
+		}
+		if keyFilePath != "" {
+			_, e = fmt.Fprintf(cmd.OutOrStdout(), "Re-encrypted credentials. Update %s or set secrets.encryption_key before restarting.\n", keyFilePath)
 			return e
 		}
 		_, e = fmt.Fprintln(cmd.OutOrStdout(), "Re-encrypted credentials. Restart with the new secrets.encryption_key.")
